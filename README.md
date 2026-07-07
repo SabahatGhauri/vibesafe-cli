@@ -1,13 +1,13 @@
-# VibeSafe CLI
+# VibeSafe Scan (CLI)
 
 Scan AI-generated code for **exposed secrets, injection flaws, and risky patterns** — straight from your terminal. Built for founders and developers shipping AI-built apps (Lovable, Bolt, Cursor, Replit). Your code is never stored.
 
 ## Install
 
 ```bash
-npm i -g vibesafe-cli
+npm i -g vibesafe-scan
 # or run without installing:
-npx vibesafe-cli scan ./src
+npx vibesafe-scan ./src
 ```
 
 ## Use
@@ -17,8 +17,8 @@ npx vibesafe-cli scan ./src
 export VIBESAFE_API_KEY=vibesafe_sk_your_key
 
 # 2. Scan a file or folder
-vibesafe scan ./src
-vibesafe scan app.js
+vibesafe-scan ./src
+vibesafe-scan app.js
 ```
 
 Example output:

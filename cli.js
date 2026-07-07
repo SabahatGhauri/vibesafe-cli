@@ -39,6 +39,8 @@ function parseArgs(argv) {
     else rest.push(t);
   }
   if (rest.length) a.target = rest[0];
+  // Allow `vibesafe-scan ./src` (scan is the implicit command).
+  if (a.cmd && ['scan','help','version'].indexOf(a.cmd) === -1) { a.target = a.cmd; a.cmd = 'scan'; }
   return a;
 }
 
@@ -95,7 +97,7 @@ function printResult(res) {
 const HELP = `${bold('VibeSafe CLI')} v${VERSION} — scan code for security issues
 
 ${bold('Usage')}
-  vibesafe scan [path]        Scan a file or folder (default: current directory)
+  vibesafe-scan [path]        Scan a file or folder (default: current directory)
 
 ${bold('Options')}
   --key <key>       Your vibesafe_sk_ API key (or set VIBESAFE_API_KEY)
@@ -107,23 +109,23 @@ ${bold('Options')}
 
 ${bold('Examples')}
   export VIBESAFE_API_KEY=vibesafe_sk_...
-  vibesafe scan ./src
-  vibesafe scan app.js --fail-on warning
+  vibesafe-scan ./src
+  vibesafe-scan app.js --fail-on warning
 
 Get a free key at ${cyan('https://vibesafe.info')} → API keys.`;
 
 async function main() {
   const a = parseArgs(process.argv.slice(2));
-  if (a.cmd === 'version') { console.log('vibesafe-cli ' + VERSION); return; }
+  if (a.cmd === 'version') { console.log('vibesafe-scan ' + VERSION); return; }
   if (!a.cmd || a.cmd === 'help') { console.log(HELP); return; }
-  if (a.cmd !== 'scan') { console.log(`Unknown command "${a.cmd}".\n`); console.log(HELP); process.exit(2); }
+  if (a.cmd !== 'scan') { console.log(`Unknown command "${a.cmd}".\n`); console.log(HELP); process.exitCode = 2; return; }
   if (!a.key || !a.key.startsWith('vibesafe_sk_')) {
     console.error(red('No API key.') + ' Set VIBESAFE_API_KEY (or --key). Get one free at https://vibesafe.info → API keys.');
-    process.exit(2);
+    process.exitCode = 2; return;
   }
   let files;
   try { files = collectFiles(a.target, a.max); }
-  catch (e) { console.error(red('Cannot read ' + a.target + ': ' + e.message)); process.exit(2); }
+  catch (e) { console.error(red('Cannot read ' + a.target + ': ' + e.message)); process.exitCode = 2; return; }
   if (!files.length) { console.log(dim('No scannable files found in ' + a.target)); return; }
 
   if (!a.json) console.log(dim(`VibeSafe: scanning ${files.length} file(s)…\n`));
@@ -143,7 +145,7 @@ async function main() {
   }
 
   const shouldFail = (a.failOn === 'critical' && crit > 0) || (a.failOn === 'warning' && (crit + warn) > 0);
-  process.exit(shouldFail ? 1 : 0);
+  process.exitCode = shouldFail ? 1 : 0;
 }
 
-main().catch(e => { console.error(red('vibesafe: ' + e.message)); process.exit(2); });
+main().catch(e => { console.error(red('vibesafe: ' + e.message)); process.exitCode = 2; return; });

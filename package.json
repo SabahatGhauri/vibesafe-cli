@@ -1,10 +1,10 @@
 {
-  "name": "vibesafe-cli",
+  "name": "vibesafe-scan",
   "version": "1.0.0",
   "description": "VibeSafe security scanner CLI — scan AI-generated code for exposed secrets, injection flaws, and risky patterns from your terminal.",
   "type": "module",
   "bin": {
-    "vibesafe": "cli.js"
+    "vibesafe-scan": "cli.js"
   },
   "files": [
     "cli.js",
