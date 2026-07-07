@@ -1,0 +1,33 @@
+{
+  "name": "vibesafe-cli",
+  "version": "1.0.0",
+  "description": "VibeSafe security scanner CLI — scan AI-generated code for exposed secrets, injection flaws, and risky patterns from your terminal.",
+  "type": "module",
+  "bin": {
+    "vibesafe": "cli.js"
+  },
+  "files": [
+    "cli.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "security",
+    "scanner",
+    "cli",
+    "vibe-coding",
+    "vibesafe",
+    "code-security",
+    "secrets",
+    "sast"
+  ],
+  "author": "VibeSafe (vibesafe.info)",
+  "license": "MIT",
+  "homepage": "https://vibesafe.info",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SabahatGhauri/vibesafe-cli"
+  }
+}
