@@ -1,3 +1,11 @@
 node_modules/
 *.log
 testdir/
+
+# Never commit secrets or local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vercel
