@@ -1,5 +1,7 @@
 # VibeSafe Scan (CLI)
 
+[![CI](https://github.com/SabahatGhauri/vibesafe-scan/actions/workflows/ci.yml/badge.svg)](https://github.com/SabahatGhauri/vibesafe-scan/actions/workflows/ci.yml)
+
 Scan AI-generated code for **exposed secrets, injection flaws, and risky patterns** — straight from your terminal. Built for founders and developers shipping AI-built apps (Lovable, Bolt, Cursor, Replit). Your code is never stored.
 
 ## Install
@@ -34,6 +36,15 @@ Example output:
 
 It **exits with code 1 when critical issues are found** — perfect for pre-commit hooks and CI.
 
+Exit code **0** means the scan completed without findings at the configured failure
+threshold. Exit code **2** means a configuration error or incomplete scan, including
+API failures, invalid responses, partial coverage, oversized files, and exceeding
+`--max`. `--fail-on never` disables blocking on findings; it does not hide scan failures.
+In JSON output, `incomplete` and `limitReached` make coverage limits explicit.
+
+Scanner requests time out after 60 seconds. Directory scans skip generated/dependency
+directories and symbolic links; supported files include `.env.local` and `.env.production`.
+
 ## Options
 
 | Flag | Description |
@@ -49,3 +60,15 @@ Detects exposed keys, SQL injection, XSS, path traversal, missing auth, hallucin
 - VS Code / Cursor extension · MCP server (`npx vibesafe-mcp`) · GitHub Action — all at [vibesafe.info](https://vibesafe.info)
 
 MIT licensed.
+
+## Development
+
+Use Node.js 18.19 or newer. This CLI has no runtime dependencies.
+
+```sh
+npm test
+```
+
+Tests launch the CLI with synthetic files and intercepted HTTP responses; they do
+not contact the scanner or require API credentials. CI checks Node 18, 20, 22, and 24.
+Report vulnerabilities through [SECURITY.md](SECURITY.md).

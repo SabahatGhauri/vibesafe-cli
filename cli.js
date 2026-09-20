@@ -32,7 +32,7 @@ function parseArgs(argv) {
     if (t === '--key') a.key = argv[++i];
     else if (t === '--fail-on') a.failOn = argv[++i];
     else if (t === '--json') a.json = true;
-    else if (t === '--max') a.max = parseInt(argv[++i], 10) || 50;
+    else if (t === '--max') a.max = Number(argv[++i]);
     else if (t === '-h' || t === '--help') a.cmd = 'help';
     else if (t === '-v' || t === '--version') a.cmd = 'version';
     else if (!a.cmd) a.cmd = t;
@@ -42,6 +42,11 @@ function parseArgs(argv) {
   // Allow `vibesafe-scan ./src` (scan is the implicit command).
   if (a.cmd && ['scan','help','version'].indexOf(a.cmd) === -1) { a.target = a.cmd; a.cmd = 'scan'; }
   return a;
+}
+
+function detectLanguage(file) {
+  const name = path.basename(file);
+  return /^\.env(\..+)?$/i.test(name) ? 'Environment file' : EXT_LANG[(name.split('.').pop() || '').toLowerCase()];
 }
 
 function collectFiles(target, max) {
@@ -54,9 +59,10 @@ function collectFiles(target, max) {
       if (out.length >= max) return;
       if (SKIP_DIRS.has(name) || name.startsWith('.git')) continue;
       const p = path.join(dir, name);
-      let st; try { st = fs.statSync(p); } catch { continue; }
+      const st = fs.lstatSync(p);
+      if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) walk(p);
-      else if (EXT_LANG[(name.split('.').pop() || '').toLowerCase()]) out.push(p);
+      else if (st.isFile() && detectLanguage(name)) out.push(p);
     }
   };
   walk(target);
@@ -64,18 +70,25 @@ function collectFiles(target, max) {
 }
 
 async function scanFile(file, key) {
-  let code; try { code = fs.readFileSync(file, 'utf8'); } catch { return null; }
-  if (!code || code.length < 5 || code.length > 100000) return null;
-  const lang = EXT_LANG[(file.split('.').pop() || '').toLowerCase()];
+  let code; try { code = fs.readFileSync(file, 'utf8'); } catch { return { file, error: 'cannot read file' }; }
+  if (!code) return { file, score: 100, issues: [] };
+  if (code.length > 100000) return { file, error: 'file exceeds the 100,000-character scan limit' };
+  const lang = detectLanguage(file);
   try {
     const r = await fetch(API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
       body: JSON.stringify({ code, language: lang, source: 'cli' }),
+      signal: AbortSignal.timeout(60000),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) return { file, error: data.error || `scan failed (${r.status})` };
-    return { file, score: data.score, issues: data.issues || [] };
+    if (!data || !Number.isFinite(data.score) || data.score < 0 || data.score > 100 || !Array.isArray(data.issues)
+      || data.issues.some(i => !i || !['critical', 'warning', 'info'].includes(i.severity))) {
+      return { file, error: 'invalid scan response' };
+    }
+    if (data.coverage?.truncated) return { file, score: data.score, issues: data.issues, error: 'scan coverage is incomplete' };
+    return { file, score: data.score, issues: data.issues };
   } catch (e) { return { file, error: e.message }; }
 }
 
@@ -119,14 +132,18 @@ async function main() {
   if (a.cmd === 'version') { console.log('vibesafe-scan ' + VERSION); return; }
   if (!a.cmd || a.cmd === 'help') { console.log(HELP); return; }
   if (a.cmd !== 'scan') { console.log(`Unknown command "${a.cmd}".\n`); console.log(HELP); process.exitCode = 2; return; }
+  if (!['critical', 'warning', 'never'].includes(a.failOn)) throw new Error('--fail-on must be critical, warning, or never');
+  if (!Number.isSafeInteger(a.max) || a.max < 1) throw new Error('--max must be a positive integer');
   if (!a.key || !a.key.startsWith('vibesafe_sk_')) {
     console.error(red('No API key.') + ' Set VIBESAFE_API_KEY (or --key). Get one free at https://vibesafe.info → API keys.');
     process.exitCode = 2; return;
   }
   let files;
-  try { files = collectFiles(a.target, a.max); }
+  try { files = collectFiles(a.target, a.max + 1); }
   catch (e) { console.error(red('Cannot read ' + a.target + ': ' + e.message)); process.exitCode = 2; return; }
   if (!files.length) { console.log(dim('No scannable files found in ' + a.target)); return; }
+  const limitReached = files.length > a.max;
+  files = files.slice(0, a.max);
 
   if (!a.json) console.log(dim(`VibeSafe: scanning ${files.length} file(s)…\n`));
   const results = [];
@@ -138,14 +155,16 @@ async function main() {
   const crit = results.reduce((n, r) => n + (r.issues ? r.issues.filter(i => i.severity === 'critical').length : 0), 0);
   const warn = results.reduce((n, r) => n + (r.issues ? r.issues.filter(i => i.severity === 'warning').length : 0), 0);
 
-  if (a.json) { console.log(JSON.stringify({ files: results, criticals: crit, warnings: warn }, null, 2)); }
+  const incomplete = limitReached || results.some(r => r.error);
+  if (a.json) { console.log(JSON.stringify({ files: results, criticals: crit, warnings: warn, incomplete, limitReached }, null, 2)); }
   else {
     console.log('\n' + bold(`Done: ${results.length} file(s) · ${red(crit + ' critical')} · ${yellow(warn + ' warning')}`));
     if (crit) console.log(dim('Fix criticals before deploying. Details + one-click fixes at https://vibesafe.info'));
   }
 
   const shouldFail = (a.failOn === 'critical' && crit > 0) || (a.failOn === 'warning' && (crit + warn) > 0);
-  process.exitCode = shouldFail ? 1 : 0;
+  if (incomplete) console.error('Scan incomplete: one or more files failed or exceeded a scan limit.');
+  process.exitCode = incomplete ? 2 : shouldFail ? 1 : 0;
 }
 
 main().catch(e => { console.error(red('vibesafe: ' + e.message)); process.exitCode = 2; return; });

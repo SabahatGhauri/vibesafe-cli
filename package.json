@@ -28,6 +28,9 @@
   "homepage": "https://vibesafe.info",
   "repository": {
     "type": "git",
-    "url": "https://github.com/SabahatGhauri/vibesafe-cli"
+    "url": "https://github.com/SabahatGhauri/vibesafe-scan"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
   }
 }
